@@ -25,11 +25,14 @@ interface DraftRow {
 }
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
-  if (!context.env.DB) {
+  const { request, env } = context;
+  if (!isSameOrigin(request)) return json({ error: "Cross-origin read blocked." }, 403);
+  if (!(await verifyPasscode(request, env))) return json({ error: "Valid studio passcode required." }, 401);
+  if (!env.DB) {
     return json({ configured: false, drafts: [] }, 200);
   }
   try {
-    const { results } = await context.env.DB.prepare(
+    const { results } = await env.DB.prepare(
       "SELECT id, name, preset_id, record_title, artist, price, condition, cta, settings_json, svg_template_id, svg_markup, created_at, updated_at FROM drafts ORDER BY updated_at DESC LIMIT 30"
     ).all<DraftRow>();
 

@@ -192,33 +192,39 @@ export default function App() {
   // Saved drafts (synced with D1 when available, localStorage fallback)
   const [drafts, setDrafts] = useState<SavedDraft[]>(() => loadLocalDrafts());
 
-  // Hydrate health, D1 drafts, and D1 Flow credit ledger on boot
+  // Hydrate Pages Functions health status on boot
   useEffect(() => {
     fetch("/api/health")
       .then((r) => (r.ok ? r.json() : null))
       .then((data: HealthStatus | null) => {
-        if (!data) return;
-        setHealth(data);
-        if (data.bindings?.d1) {
-          fetch("/api/drafts")
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d: { configured?: boolean; drafts?: SavedDraft[] } | null) => {
-              if (d?.configured && Array.isArray(d.drafts)) {
-                setDrafts(d.drafts);
-              }
-            })
-            .catch(() => null);
-
-          fetch("/api/flow-credits")
-            .then((r) => (r.ok ? r.json() : null))
-            .then((c: FlowCreditLedger | null) => {
-              if (c && c.configured) setLedger(c);
-            })
-            .catch(() => null);
-        }
+        if (data) setHealth(data);
       })
       .catch(() => setHealth(null));
   }, []);
+
+  // Hydrate D1 drafts & Flow credit ledger (sends optional studio passcode header)
+  useEffect(() => {
+    if (!health?.bindings?.d1) return;
+    const headers: Record<string, string> = {};
+    if (studioPasscode.trim()) headers["X-Studio-Passcode"] = studioPasscode.trim();
+    if (health.passcodeRequired && !studioPasscode.trim()) return;
+
+    fetch("/api/drafts", { headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { configured?: boolean; drafts?: SavedDraft[] } | null) => {
+        if (d?.configured && Array.isArray(d.drafts)) {
+          setDrafts(d.drafts);
+        }
+      })
+      .catch(() => null);
+
+    fetch("/api/flow-credits", { headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c: FlowCreditLedger | null) => {
+        if (c && c.configured) setLedger(c);
+      })
+      .catch(() => null);
+  }, [health, studioPasscode]);
 
   // Poll GitHub Actions cloud render status when queued/in_progress
   useEffect(() => {

@@ -21,12 +21,11 @@ In the **Cloudflare Dashboard**:
    - Go to **Workers & Pages → D1 SQL Database → Create**.
    - Name: `waxstage-db`.
    - Open the **Console** tab and paste the full contents of `migrations/0001_init.sql`, then click **Execute**.
-   - Copy the **Database ID** and update `wrangler.jsonc` (`REPLACE_WITH_D1_DATABASE_ID_IN_DASHBOARD`) if desired, or bind it directly in the Pages Dashboard below.
+   - You do **not** need to edit `wrangler.jsonc` — it intentionally omits placeholder database IDs so your first Git deployment succeeds immediately.
 2. **Create Workers KV Namespace**
    - Go to **Workers & Pages → KV → Create a namespace**.
    - Name: `WAXSTAGE_RL`.
-   - Copy the **Namespace ID** if updating `wrangler.jsonc`.
-3. **Workers AI** requires **no manual creation** (10,000 Neurons/day free, resets 00:00 UTC, hard stop with no surprise charges).
+3. **Workers AI** requires **no manual creation** (10,000 Neurons/day free, resets 00:00 UTC, hard stop with no surprise charges). Uses `@cf/google/gemma-4-26b-a4b-it`.
 
 *(Do **NOT** enable Cloudflare R2 — R2 requires attaching a payment method and is intentionally excluded from this architecture.)*
 

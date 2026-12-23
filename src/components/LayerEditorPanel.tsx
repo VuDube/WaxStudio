@@ -61,6 +61,7 @@ export const LayerEditorPanel: React.FC<LayerEditorPanelProps> = ({
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiHint, setAiHint] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
+  const [appliedAccentHex, setAppliedAccentHex] = useState("#C92A37");
 
   const inspected = useMemo(() => inspectSvgLayers(svgMarkup), [svgMarkup]);
   const sanitizedPreview = useMemo(() => sanitizeSvgMarkup(svgMarkup), [svgMarkup]);
@@ -114,7 +115,7 @@ export const LayerEditorPanel: React.FC<LayerEditorPanelProps> = ({
       setSuggestionSource("workers-ai");
     } catch {
       setAiError("Running in standalone preview without Cloudflare Workers AI binding.");
-      setAiHint("Once deployed on Cloudflare Pages with the free AI binding, live Llama 3.1 copy generation runs at zero cost (10,000 Neurons/day).");
+      setAiHint("Once deployed on Cloudflare Pages with the free AI binding, live Gemma 4 copy generation runs at zero cost (10,000 Neurons/day).");
       setSuggestion(buildLocalFallbackSuggestion());
       setSuggestionSource("local");
     } finally {
@@ -125,11 +126,14 @@ export const LayerEditorPanel: React.FC<LayerEditorPanelProps> = ({
   function applySuggestionToSvg() {
     if (!suggestion) return;
     let updated = svgMarkup;
-    // Swap dominant crimson accent if present
-    updated = replaceSvgColor(updated, "#C92A37", suggestion.accentHex);
-    // Update badge/CTA text nodes when present
+    // Swap previous dominant accent hex cleanly across repeated applications
+    updated = replaceSvgColor(updated, appliedAccentHex, suggestion.accentHex);
+    setAppliedAccentHex(suggestion.accentHex);
+    // Update badge/kicker/CTA text nodes when present
     if (inspected.textNodes.some((t) => t.id === "txt-badge")) {
       updated = updateSvgTextContent(updated, "txt-badge", `${suggestion.headline} · ${condition}`);
+    } else if (inspected.textNodes.some((t) => t.id === "txt-kicker")) {
+      updated = updateSvgTextContent(updated, "txt-kicker", `${suggestion.headline} · ${condition}`);
     }
     if (inspected.textNodes.some((t) => t.id === "txt-cta")) {
       updated = updateSvgTextContent(updated, "txt-cta", `${suggestion.cta} · Ships Tracked`);

@@ -9,7 +9,7 @@ import {
   type PagesContext,
 } from "../../_shared/security";
 
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 
 interface CopySuggestion {
   headline: string;
@@ -78,9 +78,17 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       ],
       max_tokens: 260,
       temperature: 0.5,
-    })) as { response?: string };
+    })) as {
+      response?: string;
+      choices?: Array<{ message?: { content?: string } }>;
+    };
 
-    const rawText = typeof result?.response === "string" ? result.response : "";
+    const rawText =
+      typeof result?.response === "string"
+        ? result.response
+        : typeof result?.choices?.[0]?.message?.content === "string"
+        ? result.choices[0].message.content
+        : "";
     const obj = extractJsonObject(rawText);
     if (!obj) {
       return json({ error: "Workers AI returned an unparseable response. Please try again." }, 502);

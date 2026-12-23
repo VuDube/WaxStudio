@@ -35,9 +35,12 @@ interface CreditRow {
 }
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
+  const { request, env } = context;
+  if (!isSameOrigin(request)) return json({ error: "Cross-origin read blocked." }, 403);
+  if (!(await verifyPasscode(request, env))) return json({ error: "Valid studio passcode required." }, 401);
   const utcDate = getUtcDateKey();
   const peakWindow = isPeakUtcWindow();
-  if (!context.env.DB) {
+  if (!env.DB) {
     return json({
       configured: false,
       utcDate,
@@ -50,7 +53,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   }
 
   try {
-    const { results } = await context.env.DB.prepare(
+    const { results } = await env.DB.prepare(
       "SELECT id, utc_date, model, credits, note, created_at FROM flow_credits WHERE utc_date = ?1 ORDER BY created_at DESC LIMIT 25"
     )
       .bind(utcDate)

@@ -2,21 +2,5 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "waxstage-studio",
   "compatibility_date": "2026-01-01",
-  "pages_build_output_dir": "dist",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "waxstage-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID_IN_DASHBOARD"
-    }
-  ],
-  "kv_namespaces": [
-    {
-      "binding": "RL",
-      "id": "REPLACE_WITH_KV_NAMESPACE_ID_IN_DASHBOARD"
-    }
-  ],
-  "ai": {
-    "binding": "AI"
-  }
+  "pages_build_output_dir": "dist"
 }
