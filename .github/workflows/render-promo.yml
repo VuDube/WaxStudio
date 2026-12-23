@@ -1,0 +1,188 @@
+name: Render WaxStage 6s Promo (FFmpeg)
+run-name: "WaxStage Render ${{ inputs.job_id }} (${{ inputs.aspect_ratio }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Unique render job ID
+        required: true
+        type: string
+      preset_id:
+        description: Committed Stanton T.60 reference preset
+        required: true
+        type: choice
+        options:
+          - funky-dl-marauding
+          - fela-roy-ayers
+      aspect_ratio:
+        description: Target social media aspect ratio
+        required: true
+        type: choice
+        options:
+          - "9:16"
+          - "16:9"
+      motion_preset:
+        description: 6-second camera motion curve
+        required: true
+        type: choice
+        options:
+          - hook-push-in
+          - turntable-reveal
+          - steady-spin
+      rpm:
+        description: Vinyl playback RPM
+        required: false
+        default: "33.33"
+        type: string
+      artist:
+        description: Artist label text
+        required: false
+        default: "Featured Artist"
+        type: string
+      title:
+        description: Album title text
+        required: false
+        default: "Vinyl LP"
+        type: string
+      price:
+        description: Sale price text
+        required: false
+        default: "$42"
+        type: string
+      condition:
+        description: Media/sleeve grade
+        required: false
+        default: "NM / NM"
+        type: string
+      cta:
+        description: Call to action text
+        required: false
+        default: "DM to Claim"
+        type: string
+      accent_hex:
+        description: Accent hex color
+        required: false
+        default: "#C92A37"
+        type: string
+      red_glow:
+        description: Crimson wall glow multiplier (0-1.5)
+        required: false
+        default: "1.00"
+        type: string
+      show_reflection:
+        description: Preserve vinyl reflection sheen
+        required: false
+        default: "true"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: waxstage-ffmpeg-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  encode-mp4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and DejaVu fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Encode 6.00s TikTok/Reels-compliant H.264 MP4
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          PRESET_ID: ${{ inputs.preset_id }}
+          ASPECT_RATIO: ${{ inputs.aspect_ratio }}
+          MOTION_PRESET: ${{ inputs.motion_preset }}
+          ARTIST: ${{ inputs.artist }}
+          TITLE: ${{ inputs.title }}
+          PRICE: ${{ inputs.price }}
+          CONDITION: ${{ inputs.condition }}
+          CTA: ${{ inputs.cta }}
+          ACCENT_HEX: ${{ inputs.accent_hex }}
+        run: |
+          set -euo pipefail
+
+          # Validate job_id strictly
+          if [[ ! "$JOB_ID" =~ ^wx-[a-zA-Z0-9-]+$ ]]; then
+            echo "Invalid job_id format"
+            exit 1
+          fi
+
+          # Map allowlisted preset to committed reference asset (no untrusted paths)
+          case "$PRESET_ID" in
+            funky-dl-marauding) SRC="public/assets/aistudio/1798047751993_70adae15.jpg" ;;
+            fela-roy-ayers) SRC="public/assets/aistudio/IMG_20261220_190158_20db1096.jpg" ;;
+            *) echo "Invalid preset_id"; exit 1 ;;
+          esac
+
+          if [ "$ASPECT_RATIO" = "16:9" ]; then
+            W=1920
+            H=1080
+            BADGE_X=120
+            BADGE_Y=80
+            CTA_Y=940
+          else
+            W=1080
+            H=1920
+            BADGE_X=140
+            BADGE_Y=290
+            CTA_Y=1142
+          fi
+
+          # Sanitize drawtext inputs via temp text files (avoids command/filter injection and stray newlines)
+          printf '%s' "${ARTIST}" | tr -d '\r\n' | cut -c1-60 > /tmp/artist.txt
+          printf '%s' "${TITLE}" | tr -d '\r\n' | cut -c1-60 > /tmp/title.txt
+          printf 'FOR SALE · %s · %s' "$(printf '%s' "${CONDITION}" | tr -d '\r\n' | cut -c1-20)" "$(printf '%s' "${PRICE}" | tr -d '\r\n' | cut -c1-20)" > /tmp/badge.txt
+          printf '%s · Ships Tracked' "$(printf '%s' "${CTA}" | tr -d '\r\n' | cut -c1-32)" > /tmp/cta.txt
+
+          SAFE_ACCENT="#C92A37"
+          if [[ "$ACCENT_HEX" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+            SAFE_ACCENT="$ACCENT_HEX"
+          fi
+          ACCENT_FF="0x${SAFE_ACCENT#\#}"
+
+          case "$MOTION_PRESET" in
+            hook-push-in)
+              ZOOM="min(zoom+0.00035,1.06)"
+              ;;
+            turntable-reveal)
+              ZOOM="max(1.06-on*0.0003,1.00)"
+              ;;
+            *)
+              ZOOM="1.01"
+              ;;
+          esac
+
+          FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+          OUT="out/${JOB_ID}.mp4"
+          mkdir -p out
+
+          ffmpeg -y -i "$SRC" \
+            -vf "scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},zoompan=z='${ZOOM}':d=180:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x${H}:fps=30,drawbox=x=${BADGE_X}:y=${BADGE_Y}:w=460:h=56:color=${ACCENT_FF}@0.95:t=fill,drawtext=fontfile=${FONT}:textfile=/tmp/badge.txt:expansion=none:fontcolor=white:fontsize=24:x=${BADGE_X}+20:y=${BADGE_Y}+16,drawtext=fontfile=${FONT}:textfile=/tmp/artist.txt:expansion=none:fontcolor=0xE4E7EC:fontsize=28:x=${BADGE_X}:y=${BADGE_Y}+82:shadowcolor=black@0.75:shadowx=2:shadowy=2,drawtext=fontfile=${FONT}:textfile=/tmp/title.txt:expansion=none:fontcolor=white:fontsize=44:x=${BADGE_X}:y=${BADGE_Y}+122:shadowcolor=black@0.8:shadowx=2:shadowy=2,drawbox=x=${BADGE_X}:y=${CTA_Y}:w=$((W - BADGE_X * 2)):h=82:color=${ACCENT_FF}@0.95:t=fill,drawtext=fontfile=${FONT}:textfile=/tmp/cta.txt:expansion=none:fontcolor=white:fontsize=30:x=(w-text_w)/2:y=${CTA_Y}+26" \
+            -frames:v 180 \
+            -r 30 \
+            -c:v libx264 \
+            -profile:v high \
+            -level 4.1 \
+            -pix_fmt yuv420p \
+            -crf 18 \
+            -preset medium \
+            -movflags +faststart \
+            "$OUT"
+
+      - name: Upload ephemeral 24-hour MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: waxstage-${{ inputs.job_id }}
+          path: out/${{ inputs.job_id }}.mp4
+          retention-days: 1
+          if-no-files-found: error
